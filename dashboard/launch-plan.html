@@ -115,6 +115,26 @@
     .day { grid-template-columns: 1fr; gap: 8px; } .day .when small { display: inline; margin-left: 8px; }
     .task { grid-template-columns: auto 1fr auto; } .task .k { grid-column: 2; } .task .x { grid-column: 2; } }
 
+  /* week board */
+  .week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+  .wcol { background: var(--sand); border: 1px solid transparent; border-radius: 12px; padding: 8px; min-height: 240px; display: grid; align-content: start; gap: 6px; }
+  .wcol.today { border-color: var(--green); }
+  .wcol.over { background: var(--green-soft); }
+  .wcol.out .whead b { color: var(--faint); }
+  .whead { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 2px 2px 0; cursor: pointer; border-radius: 6px; }
+  .whead span { font-size: 12px; color: var(--faint); } .whead b { display: block; font: 600 19px/1.15 var(--display); }
+  .wcol.today .whead b { color: var(--green); }
+  .wph { display: flex; gap: 2px; height: 4px; } .wph i { flex: 1; border-radius: 2px; }
+  .wcard { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px 9px; cursor: pointer; font-size: 13px; line-height: 1.3; display: grid; gap: 5px; }
+  .wcard:hover { border-color: var(--outline); }
+  .wcard .t { font-weight: 600; overflow-wrap: anywhere; }
+  .wcard .s { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; color: var(--sub); font-size: 12px; }
+  .wcard.posted { opacity: .6; } .wcard.dragging { opacity: .4; }
+  .wcard .lane { font-size: 10px; padding: 2px 4px; }
+  .wmeta { font-size: 12px; color: var(--sub); padding: 0 2px; }
+  .wadd { border: 1px dashed var(--outline); background: none; border-radius: 10px; padding: 5px; color: var(--faint); cursor: pointer; font-size: 13px; }
+  @media (max-width: 820px) { .week { grid-template-columns: 1fr; } .wcol { min-height: 0; } .whead b { display: inline; margin-left: 6px; } }
+
   /* ideas */
   .idea { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; padding: 10px 14px; border: 1px solid var(--line); background: var(--card); border-radius: 12px; }
 
@@ -148,6 +168,7 @@
 
   <nav class="tabs" id="tabs">
     <a href="#today" data-view="today">Today</a>
+    <a href="#week" data-view="week">Week</a>
     <a href="#plan" data-view="plan">Plan</a>
     <a href="#ideas" data-view="ideas">Ideas</a>
   </nav>
@@ -305,6 +326,30 @@ function renderPlan() {
     ${list(posts, p => !p.date || p.date < r.start || p.date > r.end).length ? `<section class="day"><div class="when">Other<small>outside the launch dates</small></div><div class="posts">${list(posts, p => !p.date || p.date < r.start || p.date > r.end).map(postRow).join('')}</div></section>` : ''}`;
 }
 
+const weekStart = s => { const d = day(s); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return iso(d); };
+const dm = s => `${day(s).getDate()} ${day(s).toLocaleDateString('en-AU', { month: 'short' })}`;
+function renderWeek() {
+  const r = range(), ws = weekStart(cursor), days = [...Array(7)].map((_, i) => addDays(ws, i)), phases = meta?.phases || [];
+  const now = ws === weekStart(TODAY);
+  return `<div class="dayhead">
+      <h2>${now ? 'This week' : 'Week of ' + esc(dm(ws)) + ' – ' + esc(dm(days[6]))}${now ? ` <span class="sub" style="font:500 14px var(--body)">· ${esc(dm(ws))} – ${esc(dm(days[6]))}</span>` : ''}</h2>
+      <div><button class="btn" data-shift="-7" aria-label="Previous week">‹</button> <button class="btn" data-goto="${TODAY}" ${now ? 'disabled' : ''}>This week</button> <button class="btn" data-shift="7" aria-label="Next week">›</button></div>
+    </div>
+    <div class="week">${days.map(d => {
+      const ps = list(posts, p => p.date === d), todo = list(tasks, t => t.date === d && !t.done).length;
+      const ph = phases.filter(x => d >= x.start && d <= x.end);
+      return `<section class="wcol ${d === TODAY ? 'today' : ''} ${d < r.start || d > r.end ? 'out' : ''}" data-day="${d}">
+        <button class="whead" data-openday="${d}" title="Open this day"><span>${esc(day(d).toLocaleDateString('en-AU', { weekday: 'short' }))}${d === TODAY ? ' · today' : ''}</span><b class="num">${esc(dm(d))}</b></button>
+        <div class="wph" title="${esc(ph.map(x => STAGES[x.stage] || x.stage).join(', '))}">${ph.map(x => `<i class="st-${esc(x.stage)}"></i>`).join('')}</div>
+        ${ps.map(p => `<div class="wcard ${p.status === 'posted' ? 'posted' : ''}" data-post="${esc(p.id)}" draggable="true" tabindex="0">
+          <div class="t">${esc(p.title)}</div>
+          <div class="s">${p.lane ? `<span class="lane">L${esc(p.lane)}</span>` : ''}<span>${esc(STATUS_NAME[p.status || 'idea'])}</span></div></div>`).join('')}
+        ${todo ? `<div class="wmeta">${todo} to do</div>` : ''}
+        <button class="wadd" data-add="${d}" aria-label="Add a post on ${esc(fmtLong(d))}">+</button>
+      </section>`; }).join('')}</div>
+    <p class="sub" style="font-size:13px">Drag a card to another day to move it. Click a date to open that day’s to-do list.</p>`;
+}
+
 function renderIdeas() {
   const items = list(ideas);
   return `<p class="sub" style="margin-top:0;max-width:60ch">Loose ideas that don’t have a day yet. Schedule one and it becomes a post in the plan.</p>
@@ -322,7 +367,7 @@ function render() {
   const all = Object.keys(posts).length + Object.keys(tasks).length + Object.keys(ideas).length;
   $('#view').innerHTML = !all && view !== 'ideas'
     ? `<div class="empty"><b>Your plan is empty.</b><br>Posts you schedule appear here day by day, with what to film, edit and prep. <button class="btn primary" data-add="${TODAY}" style="margin-top:10px">+ Add your first post</button></div>`
-    : view === 'plan' ? renderPlan() : view === 'ideas' ? renderIdeas() : renderToday();
+    : view === 'plan' ? renderPlan() : view === 'week' ? renderWeek() : view === 'ideas' ? renderIdeas() : renderToday();
   if (keep && ['tText', 'iText'].includes(keep) && $('#' + keep)) { $('#' + keep).value = val; $('#' + keep).focus(); }
   if (editing && !posts[editing]) closeSheet(); else if (editing) fillSheet(false);
 }
@@ -375,6 +420,7 @@ document.addEventListener('click', e => {
   if (b && 'stage' in b.dataset) { stageFilter = b.dataset.stage || null; if (!b.dataset.stage) statusFilter = null; return render(); }
   if (b?.dataset.shift) { cursor = addDays(cursor, +b.dataset.shift); return render(); }
   if (b?.dataset.goto) { cursor = b.dataset.goto; return render(); }
+  if (b?.dataset.openday) { cursor = b.dataset.openday; location.hash = 'today'; return render(); }
   if (b?.dataset.jump) { cursor = b.dataset.jump; $('#d-' + b.dataset.jump)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
   if (b?.dataset.add) return openSheet(addPost(b.dataset.add));
   if (b?.dataset.deltask) { const id = b.dataset.deltask; delete tasks[id]; render(); return write('tasks/' + id, () => db.doc('tasks/' + id).delete()); }
@@ -383,9 +429,9 @@ document.addEventListener('click', e => {
     const r = range(), date = TODAY >= r.start && TODAY <= r.end ? TODAY : r.start;
     const pid = addPost(date, i.text, { stages: i.stages || [] }); delete ideas[id]; write('ideas/' + id, () => db.doc('ideas/' + id).delete());
     toast('Scheduled. Pick its day'); return openSheet(pid); }
-  const post = t.closest('.post'); if (post && !t.closest('select')) openSheet(post.dataset.post);
+  const post = t.closest('[data-post]'); if (post && !t.closest('select')) openSheet(post.dataset.post);
 });
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList?.contains('post')) openSheet(e.target.dataset.post); });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset?.post && e.target.tagName !== 'SELECT') openSheet(e.target.dataset.post); });
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.dataset.status) { updatePost(t.dataset.status, { status: t.value }); }
@@ -405,12 +451,12 @@ document.addEventListener('submit', e => {
 });
 // drag a post to another day (Plan view)
 let dragId = null;
-document.addEventListener('dragstart', e => { const p = e.target.closest?.('.post'); if (!p) return; dragId = p.dataset.post; p.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragId); });
+document.addEventListener('dragstart', e => { const p = e.target.closest?.('[data-post]'); if (!p) return; dragId = p.dataset.post; p.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragId); });
 document.addEventListener('dragend', () => { dragId = null; $$('.dragging, .over').forEach(el => el.classList.remove('dragging', 'over')); });
-document.addEventListener('dragover', e => { const d = e.target.closest?.('.day[data-day]'); if (!d || !dragId) return; e.preventDefault(); $$('.day.over').forEach(el => el !== d && el.classList.remove('over')); d.classList.add('over'); });
-document.addEventListener('drop', e => { const d = e.target.closest?.('.day[data-day]'); if (!d || !dragId) return; e.preventDefault(); const id = dragId; if (posts[id] && posts[id].date !== d.dataset.day) { updatePost(id, { date: d.dataset.day }); toast('Moved to ' + fmtLong(d.dataset.day)); } });
+document.addEventListener('dragover', e => { const d = e.target.closest?.('[data-day]'); if (!d || !dragId) return; e.preventDefault(); $$('.over').forEach(el => el !== d && el.classList.remove('over')); d.classList.add('over'); });
+document.addEventListener('drop', e => { const d = e.target.closest?.('[data-day]'); if (!d || !dragId) return; e.preventDefault(); const id = dragId; if (posts[id] && posts[id].date !== d.dataset.day) { updatePost(id, { date: d.dataset.day }); toast('Moved to ' + fmtLong(d.dataset.day)); } });
 
-function route() { const h = location.hash.slice(1); view = ['today', 'plan', 'ideas'].includes(h) ? h : 'today'; render(); }
+function route() { const h = location.hash.slice(1); view = ['today', 'week', 'plan', 'ideas'].includes(h) ? h : 'today'; render(); }
 window.addEventListener('hashchange', route);
 
 // ---- boot ----
