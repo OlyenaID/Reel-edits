@@ -1,0 +1,431 @@
+<title>Mental Offload Launch</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..700&family=Inter:wght@400..700&display=swap">
+<style>
+  /* Layout: one working column. Header with the launch clock and pipeline counts, then three views:
+     Today (what goes out, what to film/edit/prep), Plan (funnel bars over a day-by-day list), Ideas.
+     A post opens in a side sheet for editing. Palette and type follow the Mental Offload app. */
+  :root {
+    --bg: #FAF8F5; --card: #FFFDFA; --sand: #F3EFE9; --fg: #23201D; --sub: #645D56; --faint: #8F877E;
+    --line: #ECE5DB; --outline: #CFC7BC; --green: #2F5446; --on-green: #FFFFFF; --green-soft: #E3EEE8;
+    --warn: #B4553B; --warn-bg: #FBEFEA;
+    --aw-bg: #F5EBCF; --aw-fg: #6B5210; --in-bg: #E3EEE8; --in-fg: #2F5446;
+    --ev-bg: #E4E9F4; --ev-fg: #34497A; --pu-bg: #FBE3DA; --pu-fg: #9A4028;
+    --display: 'Fraunces', Georgia, serif; --body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+    --bg: #1C1A18; --card: #24211E; --sand: #2A2723; --fg: #F1ECE6; --sub: #B8AFA5; --faint: #8C847B;
+    --line: #36322D; --outline: #4A453F; --green: #7FB39C; --on-green: #14231C; --green-soft: #26372F;
+    --warn: #E0866B; --warn-bg: #3A2A24;
+    --aw-bg: #4A4230; --aw-fg: #F0DFA8; --in-bg: #26372F; --in-fg: #A6D0BC;
+    --ev-bg: #2B3350; --ev-fg: #B7C5EC; --pu-bg: #4A2C23; --pu-fg: #F2B8A4; color-scheme: dark } }
+  :root[data-theme="dark"] {
+    --bg: #1C1A18; --card: #24211E; --sand: #2A2723; --fg: #F1ECE6; --sub: #B8AFA5; --faint: #8C847B;
+    --line: #36322D; --outline: #4A453F; --green: #7FB39C; --on-green: #14231C; --green-soft: #26372F;
+    --warn: #E0866B; --warn-bg: #3A2A24;
+    --aw-bg: #4A4230; --aw-fg: #F0DFA8; --in-bg: #26372F; --in-fg: #A6D0BC;
+    --ev-bg: #2B3350; --ev-fg: #B7C5EC; --pu-bg: #4A2C23; --pu-fg: #F2B8A4; color-scheme: dark }
+
+  * { box-sizing: border-box; }
+  body { background: var(--bg); color: var(--fg); font: 15px/1.5 var(--body); }
+  .wrap { max-width: 980px; margin: 0 auto; padding-block: 22px 80px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+  h1 { font: 600 30px/1.1 var(--display); margin: 0; text-wrap: balance; }
+  h2 { font: 600 21px/1.2 var(--display); margin: 0; }
+  .eyebrow { font: 600 11px/1 var(--body); letter-spacing: .1em; text-transform: uppercase; color: var(--faint); }
+  .sub { color: var(--sub); }
+  .num { font-variant-numeric: tabular-nums; }
+
+  .top { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: flex-end; justify-content: space-between; }
+  .top .clock { color: var(--sub); margin-top: 6px; }
+  .pipe { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pipe button { border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 6px 12px; cursor: pointer; text-align: left; min-width: 74px; }
+  .pipe button b { display: block; font: 600 20px/1.1 var(--display); }
+  .pipe button span { font-size: 12px; color: var(--sub); }
+  .pipe button.on { border-color: var(--green); background: var(--green-soft); }
+
+  .tabs { display: flex; gap: 4px; margin: 22px 0 18px; border-bottom: 1px solid var(--line); }
+  .tabs a { padding: 9px 14px; text-decoration: none; color: var(--sub); font-weight: 600; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .tabs a.on { color: var(--fg); border-bottom-color: var(--green); }
+
+  .btn { border: 1px solid var(--outline); background: var(--card); border-radius: 10px; padding: 7px 13px; cursor: pointer; }
+  .btn:hover { border-color: var(--fg); }
+  .btn.primary { background: var(--green); border-color: var(--green); color: var(--on-green); font-weight: 600; }
+  .btn.quiet { border-color: transparent; background: transparent; color: var(--sub); padding: 7px 8px; }
+  .btn.danger { color: var(--warn); }
+  input[type=text], input[type=date], select, textarea { background: var(--card); border: 1px solid var(--outline); border-radius: 10px; padding: 8px 11px; min-width: 0; }
+  textarea { width: 100%; resize: vertical; line-height: 1.45; }
+
+  .chip { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 99px; white-space: nowrap; }
+  .st-awareness { background: var(--aw-bg); color: var(--aw-fg); } .st-interest { background: var(--in-bg); color: var(--in-fg); }
+  .st-evaluation { background: var(--ev-bg); color: var(--ev-fg); } .st-purchase { background: var(--pu-bg); color: var(--pu-fg); }
+  .lane { font: 600 11px/1 var(--mono); border: 1px solid var(--outline); border-radius: 6px; padding: 3px 6px; color: var(--sub); white-space: nowrap; }
+
+  /* day header (Today view) */
+  .dayhead { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 16px; }
+  .dayhead h2 { flex: 1; min-width: 200px; }
+  .section { margin-top: 26px; }
+  .section > .eyebrow { margin-bottom: 10px; display: block; }
+  .empty { border: 1px dashed var(--outline); border-radius: 12px; padding: 18px; color: var(--sub); }
+
+  /* post rows */
+  .posts { display: grid; gap: 8px; }
+  .post { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 11px 14px; cursor: pointer; }
+  .post:hover { border-color: var(--outline); }
+  .post.posted { opacity: .62; }
+  .post .t { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+  .post .m { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; grid-column: 1; }
+  .post .note { color: var(--sub); font-size: 13px; }
+  .post select { grid-row: 1 / span 2; grid-column: 2; padding: 5px 8px; font-size: 13px; font-weight: 600; }
+  .post.dragging { opacity: .4; }
+
+  /* tasks */
+  .tasks { display: grid; gap: 4px; }
+  .task { display: grid; grid-template-columns: auto 56px 1fr auto; gap: 10px; align-items: center; padding: 7px 10px; border-radius: 10px; }
+  .task:hover { background: var(--sand); }
+  .task input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--green); }
+  .task .k { font: 600 11px/1 var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
+  .task.done .x { text-decoration: line-through; color: var(--faint); }
+  .task .x { min-width: 0; overflow-wrap: anywhere; }
+  .addrow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .addrow input[type=text] { flex: 1 1 200px; }
+
+  /* funnel bars */
+  .gantt-scroll { overflow-x: auto; }
+  .gantt { display: grid; gap: 4px 0; min-width: 560px; }
+  .gantt .days { display: grid; }
+  .gantt .d { text-align: center; font-size: 12px; color: var(--faint); padding: 4px 0; border-radius: 8px; cursor: pointer; background: none; border: 0; }
+  .gantt .d b { display: block; font: 600 15px/1.2 var(--display); color: var(--fg); }
+  .gantt .d.today { background: var(--green); color: var(--on-green); } .gantt .d.today b { color: var(--on-green); }
+  .gantt .bar { display: grid; }
+  .gantt .bar span { border-radius: 8px; padding: 4px 10px; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 18px 0 6px; align-items: center; }
+  .filters button { border: 1px solid var(--line); background: var(--card); border-radius: 99px; padding: 4px 12px; cursor: pointer; font-size: 13px; }
+  .filters button.on { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+
+  .day { display: grid; grid-template-columns: 92px 1fr; gap: 14px; padding: 14px 0; border-top: 1px solid var(--line); }
+  .day.over { background: var(--green-soft); }
+  .day .when { font: 600 20px/1.1 var(--display); } .day .when small { display: block; font: 500 12px/1.4 var(--body); color: var(--faint); }
+  .day.today .when { color: var(--green); }
+  .day .add { margin-top: 6px; }
+  @media (max-width: 560px) { .pipe { display: grid; grid-template-columns: repeat(5, 1fr); width: 100%; } .pipe button { min-width: 0; padding: 6px 8px; } .pipe button span { font-size: 11px; }
+    .day { grid-template-columns: 1fr; gap: 8px; } .day .when small { display: inline; margin-left: 8px; }
+    .task { grid-template-columns: auto 1fr auto; } .task .k { grid-column: 2; } .task .x { grid-column: 2; } }
+
+  /* ideas */
+  .idea { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; padding: 10px 14px; border: 1px solid var(--line); background: var(--card); border-radius: 12px; }
+
+  /* editor sheet */
+  .scrim { position: fixed; inset: 0; background: rgba(20, 16, 12, .4); z-index: 20; }
+  .sheet { position: fixed; top: 0; right: 0; bottom: 0; width: min(520px, 100%); background: var(--bg); z-index: 21; overflow-y: auto; border-left: 1px solid var(--line);
+    padding: calc(18px + env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px)) calc(28px + env(safe-area-inset-bottom, 0px)) 20px; display: grid; gap: 14px; align-content: start; }
+  .sheet .bar { display: flex; align-items: center; gap: 10px; }
+  .sheet .bar .saved { flex: 1; color: var(--faint); font-size: 13px; }
+  .sheet label { display: grid; gap: 5px; }
+  .sheet label > span, .sheet .lab { font: 600 11px/1 var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
+  .sheet #eTitle { font: 600 22px/1.25 var(--display); width: 100%; }
+  .seg { display: flex; flex-wrap: wrap; gap: 4px; }
+  .seg button { border: 1px solid var(--outline); background: var(--card); border-radius: 9px; padding: 5px 11px; cursor: pointer; font-size: 13px; }
+  .seg button.on { background: var(--green); border-color: var(--green); color: var(--on-green); font-weight: 600; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .labrow { display: flex; justify-content: space-between; align-items: center; }
+
+  .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 9px 16px; border-radius: 10px; z-index: 30; max-width: calc(100% - 32px); }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <span class="eyebrow">Launch plan</span>
+      <h1 id="name">Mental Offload launch</h1>
+      <div class="clock" id="clock">Loading your plan…</div>
+    </div>
+    <div class="pipe" id="pipe" aria-label="Posts by status"></div>
+  </header>
+
+  <nav class="tabs" id="tabs">
+    <a href="#today" data-view="today">Today</a>
+    <a href="#plan" data-view="plan">Plan</a>
+    <a href="#ideas" data-view="ideas">Ideas</a>
+  </nav>
+
+  <main id="view"><div class="empty" id="boot">Loading your plan…</div></main>
+</div>
+
+<div class="scrim" id="scrim" hidden></div>
+<aside class="sheet" id="sheet" hidden aria-label="Edit post">
+  <div class="bar"><span class="saved" id="eSaved"></span>
+    <button class="btn danger quiet" id="eDelete">Delete</button><button class="btn primary" id="eClose">Done</button></div>
+  <label><span>Title</span><input type="text" id="eTitle"></label>
+  <div class="two">
+    <label><span>Goes out</span><input type="date" id="eDate"></label>
+    <label><span>Format</span><input type="text" id="eFormat" list="formats" placeholder="e.g. Face to camera"></label>
+  </div>
+  <datalist id="formats"><option value="Face to camera"><option value="B-roll + voice-over"><option value="Trial reels"><option value="Carousel"><option value="Story"></datalist>
+  <div><div class="lab" style="margin-bottom:6px">Where it's at</div><div class="seg" id="eStatus"></div></div>
+  <div><div class="lab" style="margin-bottom:6px">Lane</div><div class="seg" id="eLane"></div></div>
+  <div><div class="lab" style="margin-bottom:6px">Funnel stage</div><div class="seg" id="eStages"></div></div>
+  <label><span>Notes</span><textarea id="eNote" rows="2" placeholder="The idea in a sentence, who it's for"></textarea></label>
+  <label><span>On-screen hook</span><textarea id="eHook" rows="2"></textarea></label>
+  <label><div class="labrow"><span>Script</span><button class="btn quiet" type="button" data-copy="eScript">Copy</button></div><textarea id="eScript" rows="9"></textarea></label>
+  <label><div class="labrow"><span>Caption</span><button class="btn quiet" type="button" data-copy="eCaption">Copy</button></div><textarea id="eCaption" rows="5"></textarea></label>
+</aside>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const STAGES = { awareness: 'Awareness', interest: 'Interest', evaluation: 'Evaluation', purchase: 'Purchase' };
+const LANES = { 1: 'Silent text', 2: 'Talking', 3: 'Story' };
+const STATUS = ['idea', 'prepped', 'filmed', 'edited', 'posted'];
+const STATUS_NAME = { idea: 'Idea', prepped: 'Prepped', filmed: 'Filmed', edited: 'Edited', posted: 'Posted' };
+const KINDS = ['post', 'film', 'edit', 'prep'];
+const KIND_NAME = { post: 'Post', film: 'Film', edit: 'Edit', prep: 'Prep' };
+const KIND_STATUS = { prep: 'prepped', film: 'filmed', edit: 'edited', post: 'posted' };
+
+// ---- dates (local calendar days as YYYY-MM-DD) ----
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const day = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const addDays = (s, n) => { const d = day(s); d.setDate(d.getDate() + n); return iso(d); };
+const diff = (a, b) => Math.round((day(b) - day(a)) / 864e5);
+const fmtLong = s => day(s).toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long' });
+const wd = s => day(s).toLocaleDateString('en-AU', { weekday: 'short' });
+const TODAY = iso(new Date());
+
+// ---- state ----
+let db = null, loaded = false;
+let posts = {}, tasks = {}, ideas = {}, meta = null;
+let view = 'today', cursor = TODAY, statusFilter = null, stageFilter = null, editing = null;
+
+function range() {
+  const dates = Object.values(posts).map(p => p.date).filter(Boolean).sort();
+  const start = meta?.start || dates[0] || TODAY, end = meta?.end || dates.at(-1) || TODAY;
+  const days = []; for (let d = start; d <= end && days.length < 120; d = addDays(d, 1)) days.push(d);
+  return { start, end, days };
+}
+const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0) || String(a.title || a.text).localeCompare(String(b.title || b.text));
+const list = (obj, f) => Object.entries(obj).map(([id, v]) => ({ id, ...v })).filter(f || (() => true)).sort(byOrder);
+
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(t._h); t._h = setTimeout(() => t.hidden = true, 2600); }
+
+// ---- writes: one at a time per document ----
+const queues = {};
+function write(path, fn) {
+  if (!db) return toast('The plan can’t be changed from this view.');
+  queues[path] = (queues[path] || Promise.resolve()).then(fn).catch(e => {
+    const locked = ['not_granted', 'revoked', 'invalid_argument'].includes(e?.code);
+    toast(locked ? 'You can view this plan but not change it.' : e?.code === 'quota_exceeded' ? 'The plan is full. Delete some old posts or tasks first.' : 'That didn’t save. Check your connection and try again.');
+  });
+  return queues[path];
+}
+const updatePost = (id, data) => { Object.assign(posts[id] || {}, data); render(); return write('posts/' + id, () => db.doc('posts/' + id).update(data)); };
+function addPost(date, title = 'New post', extra = {}) {
+  const ref = db.collection('posts').doc();
+  const data = { title, date, status: 'idea', stages: [], lane: null, format: '', note: '', hook: '', script: '', caption: '', order: Date.now(), ...extra };
+  posts[ref.id] = data; render();
+  write('posts/' + ref.id, () => ref.set(data));
+  return ref.id;
+}
+
+// ---- pieces ----
+const stageChips = p => (p.stages || []).map(s => `<span class="chip st-${esc(s)}">${esc(STAGES[s] || s)}</span>`).join('');
+function postRow(p) {
+  return `<div class="post ${p.status === 'posted' ? 'posted' : ''}" data-post="${esc(p.id)}" draggable="true" tabindex="0">
+    <div class="t">${esc(p.title)}</div>
+    <select data-status="${esc(p.id)}" aria-label="Status">${STATUS.map(s => `<option value="${s}" ${s === (p.status || 'idea') ? 'selected' : ''}>${STATUS_NAME[s]}</option>`).join('')}</select>
+    <div class="m">${p.lane ? `<span class="lane">L${esc(p.lane)} ${esc(LANES[p.lane] || '')}</span>` : ''}${stageChips(p)}${p.format ? `<span class="note">${esc(p.format)}</span>` : ''}${p.note ? `<span class="note">· ${esc(p.note)}</span>` : ''}</div>
+  </div>`;
+}
+
+function renderHeader() {
+  const r = range(), all = Object.values(posts);
+  $('#name').textContent = meta?.name || 'Mental Offload launch';
+  const n = diff(r.start, TODAY) + 1, total = r.days.length;
+  $('#clock').textContent = !all.length ? 'No posts yet.' :
+    TODAY < r.start ? `Starts ${fmtLong(r.start)} · ${total} days · ${all.length} posts` :
+    TODAY > r.end ? `Finished ${fmtLong(r.end)} · ${all.length} posts` :
+    `Day ${n} of ${total} · ${diff(TODAY, r.end)} day${diff(TODAY, r.end) === 1 ? '' : 's'} left · closes ${fmtLong(r.end)}`;
+  $('#pipe').innerHTML = STATUS.map(s => `<button data-pipe="${s}" class="${statusFilter === s ? 'on' : ''}" title="Show these in the plan"><b class="num">${all.filter(p => (p.status || 'idea') === s).length}</b><span>${STATUS_NAME[s]}</span></button>`).join('');
+}
+
+function renderToday() {
+  const r = range(), d = cursor;
+  const going = list(posts, p => p.date === d), todo = list(tasks, t => t.date === d);
+  const stagesNow = (meta?.phases || []).filter(ph => d >= ph.start && d <= ph.end).map(ph => `<span class="chip st-${esc(ph.stage)}">${esc(STAGES[ph.stage] || ph.stage)}</span>`).join(' ');
+  const inRange = d >= r.start && d <= r.end;
+  return `<div class="dayhead">
+      <h2>${d === TODAY ? 'Today, ' : ''}${esc(fmtLong(d))}${inRange ? ` <span class="sub" style="font:500 14px var(--body)">· day ${diff(r.start, d) + 1}</span>` : ''}</h2>
+      <div>${stagesNow}</div>
+      <div><button class="btn" data-shift="-1" aria-label="Previous day">‹</button> <button class="btn" data-goto="${TODAY}" ${d === TODAY ? 'disabled' : ''}>Today</button> <button class="btn" data-shift="1" aria-label="Next day">›</button></div>
+    </div>
+    <div class="section" style="margin-top:0"><span class="eyebrow">Going out</span>
+      <div class="posts">${going.map(postRow).join('') || '<div class="empty">Nothing is scheduled to post on this day.</div>'}</div>
+    </div>
+    <div class="section"><span class="eyebrow">To do</span>
+      <div class="tasks">${KINDS.flatMap(k => todo.filter(t => t.kind === k)).concat(todo.filter(t => !KINDS.includes(t.kind))).map(t => `
+        <div class="task ${t.done ? 'done' : ''}">
+          <input type="checkbox" id="t-${esc(t.id)}" data-task="${esc(t.id)}" ${t.done ? 'checked' : ''}>
+          <label class="k" for="t-${esc(t.id)}">${esc(KIND_NAME[t.kind] || t.kind || '')}</label>
+          <label class="x" for="t-${esc(t.id)}">${esc(t.text)}</label>
+          <button class="btn quiet" data-deltask="${esc(t.id)}" aria-label="Remove">✕</button>
+        </div>`).join('') || '<div class="empty">Nothing on the list for this day. Add what you’ll film, edit, prep or post.</div>'}
+      </div>
+      <form class="addrow" id="addTask">
+        <select id="tKind" aria-label="Kind">${KINDS.map(k => `<option value="${k}">${KIND_NAME[k]}</option>`).join('')}</select>
+        <input type="text" id="tText" placeholder="e.g. Film the realistic schedule reel" aria-label="Task">
+        <select id="tPost" aria-label="Linked post"><option value="">Not linked to a post</option>${list(posts).filter(p => p.status !== 'posted').map(p => `<option value="${esc(p.id)}">${esc(p.title.slice(0, 44))}</option>`).join('')}</select>
+        <button class="btn">Add</button>
+      </form>
+      <p class="sub" style="font-size:13px;margin:8px 0 0">Ticking a task linked to a post moves that post along (Film → Filmed, and so on).</p>
+    </div>`;
+}
+
+function renderPlan() {
+  const r = range(), n = r.days.length, cols = `repeat(${n}, minmax(0, 1fr))`;
+  const phases = meta?.phases || [];
+  const show = p => (!statusFilter || (p.status || 'idea') === statusFilter) && (!stageFilter || (p.stages || []).includes(stageFilter));
+  return `<div class="gantt-scroll"><div class="gantt">
+      <div class="days" style="grid-template-columns:${cols}">${r.days.map(d => `<button class="d ${d === TODAY ? 'today' : ''}" data-jump="${d}">${esc(wd(d))}<b class="num">${day(d).getDate()}</b></button>`).join('')}</div>
+      ${phases.map(ph => { const a = Math.max(0, diff(r.start, ph.start)) + 1, b = Math.min(n - 1, diff(r.start, ph.end)) + 2;
+        return `<div class="bar" style="grid-template-columns:${cols}"><span class="st-${esc(ph.stage)}" style="grid-column:${a} / ${b}">${esc(STAGES[ph.stage] || ph.stage)}${ph.label ? ' / ' + esc(ph.label) : ''}</span></div>`; }).join('')}
+    </div></div>
+    <div class="filters"><span class="eyebrow">Show</span>
+      <button data-stage="" class="${!stageFilter && !statusFilter ? 'on' : ''}">Everything</button>
+      ${Object.entries(STAGES).map(([k, v]) => `<button data-stage="${k}" class="${stageFilter === k ? 'on' : ''}">${v}</button>`).join('')}
+      ${statusFilter ? `<button class="on" data-pipe="${statusFilter}">${STATUS_NAME[statusFilter]} ✕</button>` : ''}
+    </div>
+    ${r.days.map(d => { const ps = list(posts, p => p.date === d && show(p));
+      return `<section class="day ${d === TODAY ? 'today' : ''}" data-day="${d}" id="d-${d}">
+        <div class="when">${day(d).getDate()} ${esc(day(d).toLocaleDateString('en-AU', { month: 'short' }))}<small>${esc(day(d).toLocaleDateString('en-AU', { weekday: 'long' }))}${d === TODAY ? ' · today' : ''}</small></div>
+        <div><div class="posts">${ps.map(postRow).join('')}</div><button class="btn quiet add" data-add="${d}">+ Add a post</button></div>
+      </section>`; }).join('')}
+    ${list(posts, p => !p.date || p.date < r.start || p.date > r.end).length ? `<section class="day"><div class="when">Other<small>outside the launch dates</small></div><div class="posts">${list(posts, p => !p.date || p.date < r.start || p.date > r.end).map(postRow).join('')}</div></section>` : ''}`;
+}
+
+function renderIdeas() {
+  const items = list(ideas);
+  return `<p class="sub" style="margin-top:0;max-width:60ch">Loose ideas that don’t have a day yet. Schedule one and it becomes a post in the plan.</p>
+    <form class="addrow" id="addIdea" style="margin:0 0 14px"><input type="text" id="iText" placeholder="An idea, in a few words" aria-label="New idea"><button class="btn primary">Add idea</button></form>
+    <div class="posts">${items.map(i => `<div class="idea"><div>${esc(i.text)} ${(i.stages || []).map(s => `<span class="chip st-${esc(s)}">${esc(STAGES[s] || s)}</span>`).join(' ')}</div>
+      <div><button class="btn" data-schedule="${esc(i.id)}">Schedule</button> <button class="btn quiet" data-delidea="${esc(i.id)}" aria-label="Remove">✕</button></div></div>`).join('')
+      || '<div class="empty">No loose ideas. Add one above.</div>'}</div>`;
+}
+
+function render() {
+  renderHeader();
+  $$('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.view === view));
+  if (!loaded) return;
+  const keep = document.activeElement?.id, val = document.activeElement?.value;
+  const all = Object.keys(posts).length + Object.keys(tasks).length + Object.keys(ideas).length;
+  $('#view').innerHTML = !all && view !== 'ideas'
+    ? `<div class="empty"><b>Your plan is empty.</b><br>Posts you schedule appear here day by day, with what to film, edit and prep. <button class="btn primary" data-add="${TODAY}" style="margin-top:10px">+ Add your first post</button></div>`
+    : view === 'plan' ? renderPlan() : view === 'ideas' ? renderIdeas() : renderToday();
+  if (keep && ['tText', 'iText'].includes(keep) && $('#' + keep)) { $('#' + keep).value = val; $('#' + keep).focus(); }
+  if (editing && !posts[editing]) closeSheet(); else if (editing) fillSheet(false);
+}
+
+// ---- editor sheet ----
+const FIELDS = { eTitle: 'title', eDate: 'date', eFormat: 'format', eNote: 'note', eHook: 'hook', eScript: 'script', eCaption: 'caption' };
+// only touch the DOM when it changed: rebuilding a button between mousedown and click swallows the click
+function setHtml(sel, html) { const el = $(sel); if (el._html !== html) { el._html = html; el.innerHTML = html; } }
+function fillSheet(force) {
+  const p = posts[editing]; if (!p) return;
+  for (const [id, key] of Object.entries(FIELDS)) { const el = $('#' + id); if (force || document.activeElement !== el) el.value = p[key] ?? ''; }
+  setHtml('#eStatus', STATUS.map(s => `<button type="button" data-set-status="${s}" class="${(p.status || 'idea') === s ? 'on' : ''}">${STATUS_NAME[s]}</button>`).join(''));
+  setHtml('#eLane', Object.entries(LANES).map(([k, v]) => `<button type="button" data-set-lane="${k}" class="${String(p.lane) === k ? 'on' : ''}">L${k} ${v}</button>`).join(''));
+  setHtml('#eStages', Object.entries(STAGES).map(([k, v]) => `<button type="button" data-set-stage="${k}" class="${(p.stages || []).includes(k) ? 'on' : ''}">${v}</button>`).join(''));
+}
+function openSheet(id) { editing = id; $('#eSaved').textContent = ''; $('#eDelete').textContent = 'Delete'; fillSheet(true); $('#sheet').hidden = false; $('#scrim').hidden = false; }
+function closeSheet() { flushFields(); editing = null; $('#sheet').hidden = true; $('#scrim').hidden = true; }
+let fieldTimer = null;
+function flushFields() {
+  clearTimeout(fieldTimer); const id = editing, p = posts[id]; if (!p) return;
+  const data = {};
+  for (const [el, key] of Object.entries(FIELDS)) { const v = $('#' + el).value; if ((p[key] ?? '') !== v && !(key === 'date' && !v)) data[key] = key === 'title' ? (v.trim() || 'Untitled post') : v; }
+  if (!Object.keys(data).length) return;
+  $('#eSaved').textContent = 'Saving…';
+  updatePost(id, data).then(() => { if (editing === id) $('#eSaved').textContent = 'Saved'; });
+}
+$('#sheet').addEventListener('input', e => { if (FIELDS[e.target.id]) { clearTimeout(fieldTimer); fieldTimer = setTimeout(flushFields, 900); } });
+$('#sheet').addEventListener('change', e => { if (FIELDS[e.target.id]) flushFields(); });
+$('#sheet').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const p = posts[editing]; if (!p) return;
+  if (b.dataset.setStatus) updatePost(editing, { status: b.dataset.setStatus });
+  else if (b.dataset.setLane) updatePost(editing, { lane: String(p.lane) === b.dataset.setLane ? null : +b.dataset.setLane });
+  else if (b.dataset.setStage) { const s = new Set(p.stages || []); s.has(b.dataset.setStage) ? s.delete(b.dataset.setStage) : s.add(b.dataset.setStage); updatePost(editing, { stages: Object.keys(STAGES).filter(k => s.has(k)) }); }
+  else if (b.dataset.copy) { const el = $('#' + b.dataset.copy); navigator.clipboard?.writeText(el.value).then(() => toast('Copied'), () => { el.select(); toast('Select and copy it by hand'); }); }
+});
+$('#eClose').onclick = closeSheet; $('#scrim').onclick = closeSheet;
+$('#eDelete').onclick = () => {
+  const b = $('#eDelete'); if (b.textContent === 'Delete') { b.textContent = 'Delete this post? Tap again'; return; }
+  const id = editing; clearTimeout(fieldTimer); editing = null; $('#sheet').hidden = true; $('#scrim').hidden = true;
+  delete posts[id]; render(); write('posts/' + id, () => db.doc('posts/' + id).delete()); toast('Post deleted');
+};
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && editing) closeSheet(); });
+
+// ---- interactions ----
+document.addEventListener('click', e => {
+  const t = e.target;
+  if (t.closest('#sheet')) return;
+  const b = t.closest('button, a');
+  if (b?.dataset.pipe) { statusFilter = statusFilter === b.dataset.pipe ? null : b.dataset.pipe; if (statusFilter) location.hash = 'plan'; return render(); }
+  if (b && 'stage' in b.dataset) { stageFilter = b.dataset.stage || null; if (!b.dataset.stage) statusFilter = null; return render(); }
+  if (b?.dataset.shift) { cursor = addDays(cursor, +b.dataset.shift); return render(); }
+  if (b?.dataset.goto) { cursor = b.dataset.goto; return render(); }
+  if (b?.dataset.jump) { cursor = b.dataset.jump; $('#d-' + b.dataset.jump)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  if (b?.dataset.add) return openSheet(addPost(b.dataset.add));
+  if (b?.dataset.deltask) { const id = b.dataset.deltask; delete tasks[id]; render(); return write('tasks/' + id, () => db.doc('tasks/' + id).delete()); }
+  if (b?.dataset.delidea) { const id = b.dataset.delidea; delete ideas[id]; render(); return write('ideas/' + id, () => db.doc('ideas/' + id).delete()); }
+  if (b?.dataset.schedule) { const id = b.dataset.schedule, i = ideas[id]; if (!i) return;
+    const r = range(), date = TODAY >= r.start && TODAY <= r.end ? TODAY : r.start;
+    const pid = addPost(date, i.text, { stages: i.stages || [] }); delete ideas[id]; write('ideas/' + id, () => db.doc('ideas/' + id).delete());
+    toast('Scheduled. Pick its day'); return openSheet(pid); }
+  const post = t.closest('.post'); if (post && !t.closest('select')) openSheet(post.dataset.post);
+});
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList?.contains('post')) openSheet(e.target.dataset.post); });
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.status) { updatePost(t.dataset.status, { status: t.value }); }
+  if (t.dataset.task) { const id = t.dataset.task, task = tasks[id]; if (!task) return;
+    task.done = t.checked; const p = posts[task.post], to = KIND_STATUS[task.kind];
+    if (t.checked && p && to && STATUS.indexOf(to) > STATUS.indexOf(p.status || 'idea')) { updatePost(task.post, { status: to }); toast(`“${p.title.slice(0, 40)}” is now ${STATUS_NAME[to].toLowerCase()}`); } else render();
+    write('tasks/' + id, () => db.doc('tasks/' + id).update({ done: t.checked })); }
+});
+document.addEventListener('submit', e => {
+  e.preventDefault(); if (!db) return;
+  if (e.target.id === 'addTask') { const text = $('#tText').value.trim(); if (!text) return;
+    const ref = db.collection('tasks').doc(), data = { date: cursor, kind: $('#tKind').value, text, post: $('#tPost').value || null, done: false, order: Date.now() };
+    tasks[ref.id] = data; $('#tText').value = ''; render(); write('tasks/' + ref.id, () => ref.set(data)); }
+  if (e.target.id === 'addIdea') { const text = $('#iText').value.trim(); if (!text) return;
+    const ref = db.collection('ideas').doc(), data = { text, stages: [], order: Date.now() };
+    ideas[ref.id] = data; $('#iText').value = ''; render(); write('ideas/' + ref.id, () => ref.set(data)); }
+});
+// drag a post to another day (Plan view)
+let dragId = null;
+document.addEventListener('dragstart', e => { const p = e.target.closest?.('.post'); if (!p) return; dragId = p.dataset.post; p.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragId); });
+document.addEventListener('dragend', () => { dragId = null; $$('.dragging, .over').forEach(el => el.classList.remove('dragging', 'over')); });
+document.addEventListener('dragover', e => { const d = e.target.closest?.('.day[data-day]'); if (!d || !dragId) return; e.preventDefault(); $$('.day.over').forEach(el => el !== d && el.classList.remove('over')); d.classList.add('over'); });
+document.addEventListener('drop', e => { const d = e.target.closest?.('.day[data-day]'); if (!d || !dragId) return; e.preventDefault(); const id = dragId; if (posts[id] && posts[id].date !== d.dataset.day) { updatePost(id, { date: d.dataset.day }); toast('Moved to ' + fmtLong(d.dataset.day)); } });
+
+function route() { const h = location.hash.slice(1); view = ['today', 'plan', 'ideas'].includes(h) ? h : 'today'; render(); }
+window.addEventListener('hashchange', route);
+
+// ---- boot ----
+const toMap = snap => Object.fromEntries(snap.docs.map(d => [d.id, { ...d.data() }]));
+(async () => {
+  route();
+  const giveUp = setTimeout(() => { if (!loaded) $('#boot').textContent = 'The plan is taking a while to load. Check your connection, then reopen this page.'; }, 10000);
+  db = await (window.claude?.use ? window.claude.use('db') : null);
+  if (!db) { clearTimeout(giveUp); $('#clock').textContent = ''; $('#boot').textContent = 'Open this page in Claude while signed in to see and edit the plan.'; return; }
+  const fail = () => { if (!loaded) $('#boot').textContent = 'The plan couldn’t be loaded. Reopen this page to try again.'; };
+  db.collection('posts').onSnapshot(s => { posts = toMap(s); loaded = true; clearTimeout(giveUp);
+    const r = range(); if (cursor === TODAY && (TODAY < r.start || TODAY > r.end) && Object.keys(posts).length) cursor = TODAY < r.start ? r.start : r.end;
+    render(); }, fail);
+  db.collection('tasks').onSnapshot(s => { tasks = toMap(s); render(); }, fail);
+  db.collection('ideas').onSnapshot(s => { ideas = toMap(s); render(); }, fail);
+  db.doc('meta/launch').onSnapshot(s => { meta = s.exists ? { ...s.data() } : null; render(); }, () => {});
+})();
+</script>
