@@ -113,6 +113,36 @@ To make a new look from a reference reel: describe its captions, hook, cards and
 existing look, change only what differs, and add a note to `references/README.md`. Tweaks for one reel go in
 that reel's `style_overrides`, not in the look file.
 
+## Before shipping a change (read this every time)
+
+Olga installs each version by hand on a Windows PC, so a bug that only shows up there costs her a full
+download-and-retry cycle. Every version so far has failed on first run in a part that was never run for real.
+Don't repeat that:
+
+- **Run the real thing, not a stand-in.** Transcription must be tested with the actual faster-whisper model on
+  a real clip with speech before saying it works. If the model can't be downloaded where you are working, say
+  so before building, and ask for access rather than shipping it untested.
+- **Run `python reel.py selftest` and paste its result** in your report. It exercises audio decoding,
+  the speech model, a render and the browser engine end to end.
+- **Say plainly what you could not test**, first, not at the end. Anything Windows-only (the .bat launcher,
+  winget, Edge, PATH) cannot be tested from a Linux cloud session.
+- **One download per fix.** Batch fixes so she replaces her folder once, and tell her when a one-line edit on
+  her PC would do instead.
+
+### What has already gone wrong on her PC
+| What she saw | Cause | Rule that prevents it |
+|---|---|---|
+| `open() got an unexpected keyword argument 'metadata_errors'` | faster-whisper's own decoder breaks with newer PyAV | decode audio with ffmpeg (`load_audio`); never pass a file path to `model.transcribe` |
+| `cublas64_12.dll is not found` | `device="auto"` picked the Nvidia card without CUDA libraries | CPU by default; a GPU only when `REEL_DEVICE` is set and tested |
+| pip: `getaddrinfo failed` | her network could not resolve pypi.org at that moment | setup must print a plain message and be safe to re-run |
+| `can't open file reel.py` | Windows "Extract All" nests the folder (`Reel-edits-main\Reel-edits-main`) | launchers look for `.venv` in this folder and its parent |
+| `running scripts is disabled` | PowerShell execution policy | use `.bat` launchers, not `.ps1` |
+| ffmpeg / claude "not recognized" | PATH not refreshed after install | launchers add the known install folders to PATH themselves |
+| a failed reel stuck on "Waiting…" | failure state was only kept in memory | anything unfinished must be restartable after a restart |
+
+Her setup: Windows 10/11, the repo unzipped (not cloned) at `Documents\Reel-edits-main\Reel-edits-main`,
+`.venv` one folder up, an Nvidia driver present but no CUDA libraries, phone footage in iCloud.
+
 ## Rules
 
 - Never invent words: you can only cut, reorder (via `open_with`), or fix spelling.

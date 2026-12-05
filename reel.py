@@ -1396,6 +1396,66 @@ def check():
     print("ready." if ok else "fix the MISSING items above (see README.md).")
 
 
+def selftest(model_size="small"):
+    """Run every stage for real on a tiny generated clip, and say which one fails.
+
+    This is what `check` cannot tell you: that the speech model actually loads and transcribes on this
+    machine, and that a render comes out. The first run downloads the speech model."""
+    name = "_selftest"
+    d = PROJECTS / name
+    shutil.rmtree(d, ignore_errors=True)
+    d.mkdir(parents=True)
+    results = []
+
+    def step(label, fn):
+        try:
+            note = fn()
+            results.append(True)
+            print(f"ok      {label}" + (f" ({note})" if note else ""), flush=True)
+        except BaseException as e:  # noqa: BLE001 - report every kind of failure, then carry on
+            if isinstance(e, KeyboardInterrupt):
+                raise
+            results.append(False)
+            print(f"FAILED  {label}: {type(e).__name__}: {str(e).strip()[:400]}", flush=True)
+
+    def make_clip():
+        run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=720x1280:r=30:d=4", "-f", "lavfi", "-i",
+             "sine=f=220:d=4", "-shortest", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", str(d / "source.mp4")])
+
+    def decode():
+        return f"{len(load_audio(d / 'source.mp4')) / 16000:.1f}s of sound"
+
+    def speech_model():
+        from faster_whisper import WhisperModel
+        device = os.environ.get("REEL_DEVICE", "cpu")
+        model = WhisperModel(model_size, device=device, compute_type="int8")
+        segments, _ = model.transcribe(load_audio(d / "source.mp4"), word_timestamps=True, vad_filter=False)
+        n = sum(len(s.words or []) for s in segments)   # reading the segments is what runs the model
+        return f"model '{model_size}' ran on {device}, heard {n} words in a test tone"
+
+    def render_reel():
+        words = [{"i": i, "w": w, "s": 0.4 + i * 0.6, "e": 0.9 + i * 0.6} for i, w in enumerate("This is a test.".split())]
+        save_json(d / "transcript.json", {"language": "en", "duration": 4, "words": words})
+        save_json(d / "edit.json", {"style": "editorial-gold", "hook": "self *test*",
+                                    "looks": [{"type": "label", "from": 2, "to": 3, "text": "ok"}]})
+        import contextlib as _c, io
+        buf = io.StringIO()
+        with _c.redirect_stdout(buf):
+            final, _ = render(name, preview=True, out_name="selftest")
+        size = final.stat().st_size
+        if size < 5000:
+            raise RuntimeError("the rendered file is empty")
+        return "classic renderer; the looks will be plainer" if "classic renderer" in buf.getvalue() else "browser engine"
+
+    step("ffmpeg makes a clip", make_clip)
+    step("sound is read from the clip", decode)
+    step("speech model loads and transcribes", speech_model)
+    step("a reel renders", render_reel)
+    shutil.rmtree(d, ignore_errors=True)
+    print("all good." if all(results) else "something failed: copy the FAILED lines above and send them to Claude.")
+    return all(results)
+
+
 def setup_browser():
     """Make sure the browser renderer can start; download Playwright's own Chromium if no Edge/Chrome is found."""
     try:
@@ -1450,6 +1510,7 @@ def main():
     p.add_argument("name")
     p.add_argument("--split-looks", action="store_true", help="one .mov per look instead of one for all")
     sub.add_parser("setup-browser", help="check the browser renderer; download a browser if none is found")
+    sub.add_parser("selftest", help="run transcription and a render for real on a tiny test clip")
     p = sub.add_parser("takes", help="list lines said more than once (retakes)")
     p.add_argument("name")
     p = sub.add_parser("review", help="heads-up checks on the edited reel")
@@ -1468,6 +1529,8 @@ def main():
             check()
         elif a.cmd == "setup-browser":
             setup_browser()
+        elif a.cmd == "selftest":
+            sys.exit(0 if selftest() else 1)
         elif a.cmd == "new":
             new(a.name, a.video)
             if not a.no_transcribe:
