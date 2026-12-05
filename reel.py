@@ -312,8 +312,11 @@ def transcribe(name, model_size="small", language=None, prompt=None):
         die("faster-whisper not installed: pip install faster-whisper")
     audio = load_audio(src)
     print(f"transcribing {src.name} with whisper '{model_size}' (first run downloads the model)...")
+    # CPU unless asked otherwise: "auto" picks the graphics card whenever an Nvidia driver is present, then
+    # fails mid-run ("cublas64_12.dll is not found") on machines without the CUDA libraries installed.
+    device = os.environ.get("REEL_DEVICE", "cpu")
     try:
-        model = WhisperModel(model_size, device="auto", compute_type="int8")
+        model = WhisperModel(model_size, device=device, compute_type="int8")
     except Exception as e:
         die("couldn't get the speech model. The first time, it downloads (~500 MB), so check your internet "
             f"connection, VPN or ad blocker and try again. ({type(e).__name__})")
@@ -323,13 +326,16 @@ def transcribe(name, model_size="small", language=None, prompt=None):
     except Exception as e:
         die(f"couldn't transcribe this video ({type(e).__name__}: {e})")
     words = []
-    for seg in segments:
-        for w in seg.words or []:
-            text = w.word.strip()
-            if text:
-                words.append({"i": len(words), "w": text, "s": round(w.start, 3), "e": round(w.end, 3)})
-        if info.duration:
-            print(f"progress {min(seg.end / info.duration, 1):.3f}", flush=True)
+    try:  # the transcription itself runs here, as the segments are read
+        for seg in segments:
+            for w in seg.words or []:
+                text = w.word.strip()
+                if text:
+                    words.append({"i": len(words), "w": text, "s": round(w.start, 3), "e": round(w.end, 3)})
+            if info.duration:
+                print(f"progress {min(seg.end / info.duration, 1):.3f}", flush=True)
+    except Exception as e:
+        die(f"couldn't transcribe this video ({type(e).__name__}: {e})")
     save_json(d / "transcript.json", {"language": info.language, "duration": info.duration, "words": words})
     write_transcript_md(d, words)
     if not (d / "edit.json").exists():
