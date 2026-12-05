@@ -40,11 +40,12 @@ IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp"}
 LOOK_TYPES = ("headline", "takeover", "bigwords", "label", "step", "counter", "card", "image")
 
 DEFAULT_EDIT = {
-    "style": "default",
+    "style": "editorial-gold",   # what a new reel starts with (Olga's brand pair: Fraunces + Inter)
     "style_overrides": {},
     "fixes": {},
     "cut": [],
     "keep": [],
+    "order": [],        # [[a, b], ...] word ranges in the order they play; empty = as filmed
     "auto_fillers": True,
     "max_pause": 0.35,
     "hook": "",
@@ -446,6 +447,23 @@ def removed_words(words, edit):
     return gone
 
 
+def play_order(kept, edit, count):
+    """The kept words in the order they play. `order` lists word ranges in play order; any word it leaves out
+    stays right behind the word it followed when filmed, so a partial list never loses anything."""
+    block = {}
+    for n, rng in enumerate(edit.get("order") or []):
+        for i in range(int(rng[0]), int(rng[-1]) + 1):
+            block.setdefault(i, n)
+    if not block:
+        return kept
+    key, last = {}, -1
+    for i in range(count):
+        if i in block:
+            last = block[i]
+        key[i] = (last, 0 if i in block else 1, i)
+    return sorted(kept, key=lambda w: key[w["i"]])
+
+
 def plan(words, edit, duration, open_with=None):
     """Return list of segments: {s, e, out, words:[...]} in output order."""
     words = [dict(w) for w in words]
@@ -480,7 +498,7 @@ def plan(words, edit, duration, open_with=None):
         return [s for s in segs if s["e"] - s["s"] > 0.05]
 
     kept = [w for w in words if w["i"] not in gone]
-    segs = build(kept)
+    segs = build(play_order(kept, edit, len(words)))
     if open_with:
         a, b = int(open_with[0]), int(open_with[1])
         teaser = build([dict(w) for w in kept if a <= w["i"] <= b])

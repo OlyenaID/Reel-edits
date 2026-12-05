@@ -40,10 +40,10 @@
     "animation": "rise",
     "lowercase": false,
     "uppercase": false,
-    "accent_font": null,
-    "accent_italic": false,
-    "accent_color": null,
-    "accent_scale": 1
+    "accent_font": "Fraunces",
+    "accent_italic": true,
+    "accent_color": "#D6246E",
+    "accent_scale": 1.12
   },
   "zoom": {
     "alternate": true,

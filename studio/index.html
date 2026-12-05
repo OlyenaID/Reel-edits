@@ -107,7 +107,16 @@
 
   /* script */
   .script { font-size: 19px; line-height: 2; padding: 6px 2px; }
-  .script p { margin: 0 0 10px; }
+  .script p { margin: 0 0 10px; position: relative; }
+  .script .mv { display: none; user-select: none; margin-right: 6px; vertical-align: middle; }
+  .script.trim .mv { display: inline-flex; gap: 2px; align-items: center; }
+  .script .mv i { font-style: normal; cursor: grab; color: var(--muted); padding: 0 4px; letter-spacing: -2px; }
+  .script .mv button { border: 1px solid #e3ddd3; background: #fff; border-radius: 6px; width: 24px; height: 24px; line-height: 1; cursor: pointer; color: inherit; font-size: 13px; padding: 0; }
+  .script .mv button:disabled { opacity: .3; cursor: default; }
+  .script p.moved { background: #f3f7ff; border-radius: 8px; box-shadow: -6px 0 0 #f3f7ff, 6px 0 0 #f3f7ff; }
+  .script p.dropbefore { box-shadow: 0 -3px 0 #b3261e; }
+  .script p.dropafter { box-shadow: 0 3px 0 #b3261e; }
+  .script p.dragging { opacity: .4; }
   .script .t { font: 12px ui-monospace, Menlo, Consolas, monospace; color: var(--muted); margin-right: 8px; user-select: none; }
   .w { border-radius: 4px; padding: 1px 1px; }
   .script.fix .w { cursor: text; }
@@ -276,7 +285,8 @@
     <div class="step" data-step="trim">
       <h2>Trim it down</h2>
       <p class="intro">Edit the script to edit the video. Select words and press <b>Delete</b> to cut them.
-        Crossed-out words are cut. Select them and press <b>Restore</b> to bring them back. Click a word to jump there.</p>
+        Crossed-out words are cut. Select them and press <b>Restore</b> to bring them back. Click a word to jump there.
+        To move a sentence earlier or later, drag its <b>⋮⋮</b> handle or use the arrows.</p>
       <div class="row"><label>Remove um's and uh's</label>
         <div class="chips"><button class="chip" data-edit="auto_fillers" data-value="true">Yes</button>
           <button class="chip" data-edit="auto_fillers" data-value="false">No, keep them</button></div></div>
@@ -297,6 +307,8 @@
       <p class="note" style="margin-top:0">The big promise people see in the first seconds (and on the cover).
         Put <b>*stars*</b> around the words that should stand out. Press Enter for a new line.</p>
       <div class="row"><textarea id="hookText" rows="2" style="min-height:0" placeholder="stop posting randomly.&#10;make these *6 posts* instead."></textarea></div>
+      <div class="row"><button class="b" id="hookStar">★ Highlight the selected words</button>
+        <span class="note">Select words in the box above first. Press again to remove the highlight.</span></div>
       <h3>Captions</h3>
       <div class="row"><label>Words at a time</label>
         <div class="chips"><button class="chip" data-style="caption.words_per_chunk" data-value="1">One word</button>
@@ -527,7 +539,8 @@ function buildScript() {
   const sents = []; let cur = [];
   S.words.forEach(w => { cur.push(w); if (/[.!?]$/.test(w.w)) { sents.push(cur); cur = []; } });
   if (cur.length) sents.push(cur);
-  el.innerHTML = sents.map(s => `<p><span class="t">${fmt(s[0].s)}</span>` +
+  SENTS = sents.map(s => [s[0].i, s.at(-1).i]);
+  el.innerHTML = sents.map((s, n) => `<p data-sent="${n}"><span class="mv"><i draggable="true" title="Drag to move this sentence">⋮⋮</i><button data-mv="-1" title="Move earlier">↑</button><button data-mv="1" title="Move later">↓</button></span><span class="t">${fmt(s[0].s)}</span>` +
     s.map(w => `<span class="w" data-i="${w.i}">${esc(w.w)}</span>`).join(' ') + '</p>').join('');
   const slot = $(`.step[data-step="${step}"] .slot`) || $('.slot');
   if (!el.parentNode) slot.appendChild(el);
@@ -595,7 +608,67 @@ function normalizeCuts(set) {
   idx.forEach(i => { if (out.length && out.at(-1)[1] === i - 1) out.at(-1)[1] = i; else out.push([i, i]); });
   return out;
 }
+// ---------- play order: move sentences earlier or later (edit.order) ----------
+let SENTS = [];
+function sentOrder() {   // sentence numbers in the order they play; same rule as play_order() in reel.py
+  const block = new Map();
+  (edit.order || []).forEach((r, n) => { for (let i = +r[0]; i <= +r[r.length - 1]; i++) if (!block.has(i)) block.set(i, n); });
+  if (!block.size) return SENTS.map((_, n) => n);
+  const key = []; let last = -1;
+  for (let i = 0; i < S.words.length; i++) { if (block.has(i)) last = block.get(i); key[i] = [last, block.has(i) ? 0 : 1, i]; }
+  const k = n => key[SENTS[n][0]];
+  return SENTS.map((_, n) => n).sort((a, b) => k(a)[0] - k(b)[0] || k(a)[1] - k(b)[1] || k(a)[2] - k(b)[2]);
+}
+function moveSent(n, to) {   // put sentence n at position `to` in the play order
+  const L = sentOrder(), from = L.indexOf(n);
+  to = Math.max(0, Math.min(L.length - 1, to));
+  if (from < 0 || from === to) return;
+  L.splice(from, 1); L.splice(to, 0, n);
+  const asFilmed = L.every((v, k) => v === k), ranges = [];
+  L.forEach(v => { const last = ranges.at(-1); if (last && last[2] === v - 1) { last[1] = SENTS[v][1]; last[2] = v; } else ranges.push([SENTS[v][0], SENTS[v][1], v]); });
+  change(e => e.order = asFilmed ? [] : ranges.map(r => [r[0], r[1]]), asFilmed ? 'Back in the order you filmed it' : 'Moved');
+}
+function paintOrder() {
+  const el = $('#script'); if (!el) return;
+  const L = sentOrder(), ps = new Map($$('#script p').map(p => [+p.dataset.sent, p]));
+  const now = $$('#script p').map(p => +p.dataset.sent);
+  if (now.join() !== L.join()) L.forEach(n => el.appendChild(ps.get(n)));
+  L.forEach((n, k) => {
+    const p = ps.get(n);
+    p.classList.toggle('moved', k ? L[k - 1] !== n - 1 : n !== 0);   // a jump in the footage starts here
+    p.querySelector('[data-mv="-1"]').disabled = k === 0;
+    p.querySelector('[data-mv="1"]').disabled = k === L.length - 1;
+  });
+}
+let dragSent = null;
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('#script [data-mv]'); if (!b) return;
+  const n = +b.closest('p').dataset.sent; moveSent(n, sentOrder().indexOf(n) + +b.dataset.mv);
+});
+document.addEventListener('dragstart', e => {
+  const h = e.target.closest && e.target.closest('#script .mv i'); if (!h) return;
+  const p = h.closest('p'); dragSent = +p.dataset.sent; p.classList.add('dragging');
+  e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', 'sentence'); e.dataTransfer.setDragImage(p, 10, 10);
+});
+const dropClear = () => $$('#script p').forEach(p => p.classList.remove('dropbefore', 'dropafter'));
+document.addEventListener('dragover', e => {
+  if (dragSent == null) return; const p = e.target.closest && e.target.closest('#script p'); if (!p) return;
+  e.preventDefault(); dropClear();
+  const r = p.getBoundingClientRect(); p.classList.add(e.clientY < r.top + r.height / 2 ? 'dropbefore' : 'dropafter');
+});
+document.addEventListener('drop', e => {
+  if (dragSent == null) return; const p = e.target.closest && e.target.closest('#script p');
+  if (p) {
+    e.preventDefault();
+    const L = sentOrder().filter(v => v !== dragSent), r = p.getBoundingClientRect();
+    const at = L.indexOf(+p.dataset.sent) + (e.clientY < r.top + r.height / 2 ? 0 : 1);
+    if (+p.dataset.sent !== dragSent) moveSent(dragSent, at);
+  }
+});
+document.addEventListener('dragend', () => { dragSent = null; dropClear(); $$('#script p.dragging').forEach(p => p.classList.remove('dragging')); });
+
 function paintScript() {
+  paintOrder();
   const cut = cutSet(), emph = new Set(edit.emphasis.map(Number)), removed = plan.removed;
   const inLook = new Set(); edit.looks.forEach(l => { for (let i = +l.from; i <= +(l.to ?? l.from); i++) inLook.add(i); });
   const sfxAt = new Set(edit.sfx.map(f => +f.at));
@@ -862,6 +935,16 @@ $$('[data-zoom]').forEach(b => b.onclick = () => change(x => {
 }));
 $('#hookText').oninput = e => { edit.hook = e.target.value; lastHtml = null; drawFrame(); };
 $('#hookText').onchange = e => change(x => x.hook = e.target.value.trim());
+$('#hookStar').onclick = () => {
+  const el = $('#hookText'); let a = el.selectionStart, b = el.selectionEnd; const v = el.value;
+  if (a === b) return toast('Select the words in the hook box first');
+  while (a < b && /\s/.test(v[a])) a++; while (b > a && /\s/.test(v[b - 1])) b--;
+  const picked = v.slice(a, b);
+  const next = /^\*[^*]+\*$/.test(picked) ? v.slice(0, a) + picked.slice(1, -1) + v.slice(b)
+    : v[a - 1] === '*' && v[b] === '*' ? v.slice(0, a - 1) + picked + v.slice(b + 1)
+    : v.slice(0, a) + '*' + picked.replace(/\*/g, '') + '*' + v.slice(b);
+  el.value = next; change(x => x.hook = next.trim(), 'Hook updated'); lastHtml = null; drawFrame();
+};
 $('#resetOverrides').onclick = () => change(x => x.style_overrides = {}, 'Back to the plain style');
 $('#saveStyle').onclick = async () => {
   const name = prompt('Name your style (e.g. "my brand"). You can pick it for every future reel.'); if (!name) return;

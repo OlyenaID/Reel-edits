@@ -11,7 +11,11 @@
   },
   "hook": {
     "color": "#FFFFFF",
-    "box": "#FF3B3B"
+    "box": "#FF3B3B",
+    "accent_color": "#FFE14D",
+    "accent_scale": 1.15,
+    "accent_font": null,
+    "accent_italic": false
   },
   "zoom": {
     "alternate": true,

@@ -13,7 +13,11 @@
   },
   "hook": {
     "color": "#5B4B5A",
-    "box": "#FBEFF3"
+    "box": "#FBEFF3",
+    "accent_font": "Fraunces",
+    "accent_italic": true,
+    "accent_color": "#C2557F",
+    "accent_scale": 1.12
   },
   "zoom": {
     "alternate": false,

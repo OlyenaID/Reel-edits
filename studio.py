@@ -225,7 +225,12 @@ class Chat:
                 self.session = data.get("session_id") or self.session
             else:
                 detail = (data or {}).get("result") or proc.stderr.strip()[-600:] or proc.stdout.strip()[-600:]
-                reply = {"role": "error", "text": "Claude couldn't answer: " + (detail or "no details given")}
+                if re.search(r"authenticat|auth login|not logged in|/login", detail or "", re.I):
+                    reply = {"role": "error", "text": "Claude is signed out on this computer. Open PowerShell (or "
+                             "Terminal on a Mac), type  claude auth login  and press Enter, sign in in the browser "
+                             "window that opens, then send your message again."}
+                else:
+                    reply = {"role": "error", "text": "Claude couldn't answer: " + (detail or "no details given")}
         except subprocess.TimeoutExpired:
             reply = {"role": "error", "text": "Claude took longer than 15 minutes, so I stopped waiting."}
         except OSError as e:

@@ -63,6 +63,7 @@ with no render. So when the studio is open, edit edit.json and tell them to look
 | `fixes` | `{"12": "Kajabi"}` replaces word 12's text (spelling only; timing unchanged) |
 | `cut` | `[[a, b], ...]` inclusive word-index ranges to remove |
 | `keep` | word indexes never auto-removed as fillers |
+| `order` | `[[a, b], ...]` word ranges in the order they play, to move a sentence or section earlier or later (the ⋮⋮ handle in the Trim step). Empty = as filmed. Words left out of the list stay behind the word they followed |
 | `auto_fillers` | drop um/uh/erm automatically (default true) |
 | `max_pause` | pauses longer than this (seconds) are cut (0.25 = snappy, 0.6 = relaxed) |
 | `hook` | on-screen text for the first seconds, also the cover text. `*stars*` mark the accent words (big, italic or coloured, depending on the look); `\n` starts a new line |
@@ -146,7 +147,7 @@ Her setup: Windows 10/11, the repo unzipped (not cloned) at `Documents\Reel-edit
 
 ## Rules
 
-- Never invent words: you can only cut, reorder (via `open_with`), or fix spelling.
+- Never invent words: you can only cut, reorder (via `order`, or `open_with` for a teaser), or fix spelling.
 - After a change, tell the user what changed and the new length. After a render, give the file path.
 - `out/reel_timeline.json` shows exactly which source seconds landed where. Use it to answer "what got cut?".
 - After editing, run `python reel.py review <name>` and report its warnings. It cannot check caption-vs-video match; the 48h post-publish check (skip rate < ~30%, shares ~1% of plays) is a note in the export step.
