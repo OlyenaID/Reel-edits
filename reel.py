@@ -48,6 +48,7 @@ DEFAULT_EDIT = {
     "auto_fillers": True,
     "max_pause": 0.35,
     "hook": "",
+    "finish": "everything",   # everything | captions | clean (see FINISHES)
     "emphasis": [],
     "looks": [],
     "music": None,
@@ -160,6 +161,18 @@ def load_style(name):
 def load_edit(d, over=None):
     edit = deep_merge(DEFAULT_EDIT, load_json(d / "edit.json", DEFAULT_EDIT))
     return deep_merge(edit, over) if over else edit
+
+
+# How much goes on top of the cut. The edit keeps its hook, visuals and sounds either way, so she can switch back.
+FINISHES = {
+    "everything": ("captions", "hook", "looks"),
+    "captions": ("captions",),      # the cut + captions; no hook, visuals or sound effects
+    "clean": (),                    # the cut only (zooms and music stay); for adding text in another app
+}
+
+
+def finish_of(edit):
+    return edit.get("finish") if edit.get("finish") in FINISHES else "everything"
 
 
 def style_for(edit):
@@ -567,9 +580,11 @@ def timeline(d, edit, info=None, words=None):
         seg["zoom"] = seg_zoom(i, seg, style, emph_ids)
     total = sum(s["e"] - s["s"] for s in segs)
     looks = resolve_looks(edit, segs)
+    finish = finish_of(edit)
     return {
         "style": style, "segs": segs, "total": total, "looks": looks,
-        "sfx": resolve_sfx(edit, style, segs, looks),
+        "finish": finish, "hook": edit.get("hook", "") if finish == "everything" else "",
+        "sfx": resolve_sfx(edit, style, segs, looks) if finish == "everything" else [],
         "chunks": caption_chunks(segs, style),
         "removed": removed_words(words, edit),
     }
@@ -931,9 +946,9 @@ def stage_payload(name, tl, edit):
     """What studio/stage.js needs to draw the overlays (the editor preview sends the same shape)."""
     slim = lambda w: {"i": w["i"], "w": w["w"], "os": round(w["os"], 3), "oe": round(w["oe"], 3),
                       "emph": w["emph"]}
-    return {"plan": {"style": tl["style"], "total": tl["total"], "looks": tl["looks"],
+    return {"plan": {"style": tl["style"], "total": tl["total"], "looks": tl["looks"], "finish": tl["finish"],
                      "chunks": [[slim(w) for w in c] for c in tl["chunks"]]},
-            "hook": edit.get("hook", ""), "media": f"/p/{name}/media"}
+            "hook": tl["hook"], "media": f"/p/{name}/media"}
 
 
 def open_stage(stack, name, tl, edit, scale=1.0):
@@ -983,27 +998,30 @@ def render(name, preview=False, edit_over=None, out_name="reel", make_cover=True
     if not tl["segs"]:
         die("edit removes every word; nothing to render")
     total = tl["total"]
+    parts = FINISHES[tl["finish"]]
+    draw = overlays and bool(parts)
     out_dir = d / "out"
     final = out_dir / f"{out_name}.mp4"
     final.parent.mkdir(parents=True, exist_ok=True)
-    print(f"{len(tl['segs'])} segments, {info['duration']:.1f}s -> {total:.1f}s")
+    print(f"{len(tl['segs'])} segments, {info['duration']:.1f}s -> {total:.1f}s"
+          + ("" if tl["finish"] == "everything" else f" ({tl['finish']}: {'captions only' if parts else 'no text or visuals'})"))
 
     fps = style["fps"]
     with tempfile.TemporaryDirectory(dir=out_dir) as tmp, contextlib.ExitStack() as stack:
         tmp = Path(tmp)
-        shoot = open_stage(stack, name, tl, edit, 0.5 if preview else 1.0) if overlays else None
+        shoot = open_stage(stack, name, tl, edit, 0.5 if preview else 1.0) if draw else None
         joined = cut_and_join(src, info, tl, style, tmp, preview)
         inputs, filters, mix = ["-i", joined.name], [], ["[voice]"]
         chain = "[0:v]"
         if shoot:
             inputs += [*pipe_in(style["width"], style["height"], fps), "-i", "-"]
             filters.append("[0:v][1:v]overlay=eof_action=pass[v]")
-        elif overlays:
-            images = image_looks(d, tl)
+        elif draw:
+            images = image_looks(d, tl) if "looks" in parts else []
             for _, path in images:
                 inputs += ["-loop", "1", "-t", f"{total:.3f}", "-i", str(path.resolve())]
             chain = overlay_images(chain, images, [f"[{1 + n}:v]" for n in range(len(images))], style, "v", filters)
-            (tmp / "captions.ass").write_text(build_ass(tl, style, edit.get("hook", "")), encoding="utf-8")
+            (tmp / "captions.ass").write_text(build_ass(tl, style, tl["hook"], parts=parts), encoding="utf-8")
             filters.append(f"{chain}{ass_filter(tmp, 'captions.ass', style)}[v]")
         else:
             filters.append(f"{chain}null[v]")
@@ -1048,8 +1066,11 @@ def render(name, preview=False, edit_over=None, out_name="reel", make_cover=True
                 (tmp / "cover.png").write_bytes(shoot(0, cover=True, force=True))
                 run(["ffmpeg", "-y", "-v", "error", "-i", str(frame.resolve()), "-i", "cover.png", "-filter_complex",
                      "overlay", "-frames:v", "1", "-q:v", "2", str(cover.resolve())], cwd=tmp)
+            elif tl["hook"]:
+                make_cover_image(frame, tl["hook"], style, cover)
             else:
-                make_cover_image(frame, edit.get("hook", ""), style, cover)
+                run(["ffmpeg", "-y", "-v", "error", "-i", str(frame.resolve()), "-frames:v", "1", "-q:v", "2",
+                     str(cover.resolve())], cwd=tmp)
 
     save_json(out_dir / f"{out_name}_timeline.json", [
         {"src": [round(s["s"], 3), round(s["e"], 3)], "out": round(s["out"], 3),
@@ -1088,13 +1109,14 @@ def export_overlay(ass_text, images, tl, style, path, tmp):
 
 def layers(name, split_looks=False):
     d = project_dir(name)
-    edit = load_edit(d)
+    full = {"finish": "everything"}   # layers always export every part; she picks what to use in CapCut
+    edit = load_edit(d, full)
     out = d / "out" / "layers"
     out.mkdir(parents=True, exist_ok=True)
     for old in out.iterdir():
         old.unlink()
     print("base video (cuts, zooms, audio, no text)...")
-    _, tl = render(name, out_name="layers/base", make_cover=False, overlays=False)
+    _, tl = render(name, edit_over=full, out_name="layers/base", make_cover=False, overlays=False)
     style = tl["style"]
     (out / "captions.srt").write_text(to_srt(tl, style), encoding="utf-8")
     with contextlib.ExitStack() as stack:
@@ -1503,6 +1525,8 @@ def main():
     p = sub.add_parser("render")
     p.add_argument("name")
     p.add_argument("--preview", action="store_true", help="fast half-res render without cover")
+    p.add_argument("--finish", choices=list(FINISHES), help="override edit.json's finish for this render: "
+                   "everything, captions (cut + captions) or clean (cut only)")
     p = sub.add_parser("repurpose")
     p.add_argument("name")
     p.add_argument("--only", choices=["carousel", "stories", "trials"])
@@ -1538,7 +1562,8 @@ def main():
         elif a.cmd == "transcribe":
             transcribe(a.name, a.model, a.language, a.prompt)
         elif a.cmd == "render":
-            render(a.name, preview=a.preview, out_name="preview" if a.preview else "reel")
+            render(a.name, preview=a.preview, out_name="preview" if a.preview else "reel",
+                   edit_over={"finish": a.finish} if a.finish else None)
         elif a.cmd == "repurpose":
             repurpose(a.name, a.only)
         elif a.cmd == "layers":

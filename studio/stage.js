@@ -160,16 +160,19 @@
      opts.cover: the hook alone, fully shown (for the cover image). */
   function html(payload, t, opts = {}) {
     const plan = payload.plan, only = opts.only;
-    if (opts.cover) return { html: hook(payload, Math.min(1, (plan.style.hook.duration || 2) / 2)), now: null };
+    if (opts.cover) return { html: (plan.finish || 'everything') !== 'everything' ? '' : hook(payload, Math.min(1, (plan.style.hook.duration || 2) / 2)), now: null };
     const words = plan.chunks.flat();
-    const active = plan.looks.filter(l => t >= l.start && t <= l.end);
+    // plan.finish: 'captions' hides the hook and visuals, 'clean' hides everything (the editor's finish choice)
+    const fin = plan.finish || 'everything';
+    if (fin === 'clean') return { html: '', now: captions(plan, t).now };
+    const active = fin === 'everything' ? plan.looks.filter(l => t >= l.start && t <= l.end) : [];
     const big = active.some(l => l.type === 'bigwords' || l.type === 'takeover');
     const cap = captions(plan, t);
     let out = '';
     if ((only == null || only === 'looks' || typeof only === 'number'))
       out += active.filter(l => typeof only !== 'number' || l.n === only).map(l => look(l, payload, t, words)).join('');
     if ((only == null || only === 'captions') && !big) out += cap.html;
-    if (only == null || only === 'hook') out += hook(payload, t);
+    if ((only == null || only === 'hook') && fin === 'everything') out += hook(payload, t);
     return { html: out, now: cap.now };
   }
 

@@ -259,7 +259,7 @@ def plan_payload(d, edit, info, words):
         "segs": [{"s": s["s"], "e": s["e"], "out": s["out"], "zoom": s["zoom"], "teaser": bool(s.get("teaser")),
                   "a": s["words"][0]["i"], "b": s["words"][-1]["i"]} for s in tl["segs"]],
         "chunks": [[slim(w) for w in c] for c in tl["chunks"]],
-        "looks": tl["looks"], "sfx": tl["sfx"],
+        "looks": tl["looks"], "sfx": tl["sfx"], "finish": tl["finish"],
         "removed": {str(k): v for k, v in tl["removed"].items()},
         "checks": reel.review(tl, edit),
     }

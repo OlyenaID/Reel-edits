@@ -66,6 +66,7 @@ with no render. So when the studio is open, edit edit.json and tell them to look
 | `auto_fillers` | drop um/uh/erm automatically (default true) |
 | `max_pause` | pauses longer than this (seconds) are cut (0.25 = snappy, 0.6 = relaxed) |
 | `hook` | on-screen text for the first seconds, also the cover text. `*stars*` mark the accent words (big, italic or coloured, depending on the look); `\n` starts a new line |
+| `finish` | what goes on top of the cut: `everything` (default), `captions` (cut + captions, no hook/visuals/sound effects) or `clean` (cut only, no text). The hook, looks and sfx stay in edit.json either way. `render --finish <x>` overrides it once |
 | `emphasis` | word indexes to colour, enlarge and punch in on |
 | `looks` | visuals tied to words, see below |
 | `music`, `music_volume` | a track in the project folder, mixed under the voice (0.12 ≈ background) |
